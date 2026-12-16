@@ -7,7 +7,7 @@
 		<Product>Turtle Route</Product>
 		<PackageProjectUrl>https://github.com/dimesoftware/turtleroute</PackageProjectUrl>
 		<PackageIcon>icon.png</PackageIcon>
-		<Version>0.20.0</Version>
+		<Version>0.20.1</Version>
 		<GeneratePackageOnBuild>true</GeneratePackageOnBuild>
 		<IncludeSymbols>true</IncludeSymbols>
 		<NeutralLanguage>en</NeutralLanguage>

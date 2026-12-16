@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Text.Json.Serialization;
 
 namespace TurtleRoute
 {
@@ -7,6 +8,10 @@ namespace TurtleRoute
         public double Latitude { get; }
         public double Longitude { get; }
 
+        /// <summary>
+        /// Marked for System.Text.Json, which otherwise builds the struct empty and reads it back as 0,0.
+        /// </summary>
+        [JsonConstructor]
         public GeoCoordinate(double latitude, double longitude)
         {
             Latitude = latitude;
