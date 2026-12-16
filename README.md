@@ -1,7 +1,8 @@
-<div align="center"><img src="assets/logo.png" alt="Logo"></div>
+<div align="center"><img src="assets/logo.svg" alt="TurtleRoute logo" width="160"></div>
 
 <div align="center">
 <h1> Turtle Route </h1>
+<p><em>Slow turtle. Fast routes.</em></p>
 </div>
 
 This is a project that supports the map functionalities in Dime.Scheduler. Most notably, the geocoding service is essential to the performance of the map as it eliminates the need for ad-hoc geocoding.
