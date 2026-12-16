@@ -234,6 +234,39 @@ namespace TurtleRoute.Here.Tests
         }
 
         [TestMethod]
+        [DataRow("couldNotMatchOrigin")]
+        [DataRow("couldNotMatchDestination")]
+        public async Task GetRouteAsync_StopOffTheRoadNetwork_ShouldThrowRouteNotFound(string code)
+        {
+            StubHandler handler = new StubHandler().On("/routes", $$"""{"routes":[],"notices":[{"title":"Could not match a stop","code":"{{code}}","severity":"critical"}]}""");
+
+            await Assert.ThrowsExactlyAsync<RouteNotFoundException>(() => Create(handler).GetRouteAsync(Antwerp, Ghent));
+        }
+
+        [TestMethod]
+        [DataRow("""{"routes":[],"notices":[{"title":"Calculation took too long and was cancelled","code":"cancelled","severity":"critical"}]}""")]
+        [DataRow("""{"routes":[],"notices":[{"title":"No detailed error cause has been determined","code":"unknownError","severity":"critical"}]}""")]
+        [DataRow("""{"routes":[],"notices":[{"title":"Route too long","code":"routeLengthLimitExceeded","severity":"critical"}]}""")]
+        [DataRow("{}")]
+        [DataRow("null")]
+        public async Task GetRouteAsync_ProviderFailureWithoutRoutes_ShouldNotClaimRouteNotFound(string body)
+        {
+            StubHandler handler = new StubHandler().On("/routes", body);
+
+            await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => Create(handler).GetRouteAsync(Antwerp, Ghent));
+        }
+
+        [TestMethod]
+        public async Task GetRouteAsync_NoRoute_ShouldReportTheCriticalNotice()
+        {
+            StubHandler handler = new StubHandler().On("/routes", """{"routes":[],"notices":[{"title":"Avoid zone not found","code":"avoidZonesInvalidId","severity":"info"},{"title":"Couldn't find a route.","code":"noRouteFound","severity":"critical"}]}""");
+
+            RouteNotFoundException ex = await Assert.ThrowsExactlyAsync<RouteNotFoundException>(() => Create(handler).GetRouteAsync(Antwerp, Ghent));
+
+            StringAssert.Contains(ex.Message, "Couldn't find a route");
+        }
+
+        [TestMethod]
         [DataRow(HttpStatusCode.Unauthorized)]
         [DataRow(HttpStatusCode.TooManyRequests)]
         [DataRow(HttpStatusCode.ServiceUnavailable)]

@@ -14,6 +14,8 @@ namespace TurtleRoute.Here
     {
         private const string IntermediatePrefix = "w";
 
+        private static readonly HashSet<string> NoRouteNoticeCodes = new(StringComparer.Ordinal) { "noRouteFound", "couldNotMatchOrigin", "couldNotMatchDestination" };
+
         private readonly HttpClient _httpClient;
         private readonly HereOptions _options;
 
@@ -75,10 +77,7 @@ namespace TurtleRoute.Here
 
             HereRoute route = body?.Routes?.FirstOrDefault();
             if (route == null)
-            {
-                string reason = body?.Notices?.FirstOrDefault()?.Title ?? "no route was returned";
-                throw new RouteNotFoundException($"HERE could not calculate the route: {reason}");
-            }
+                throw ToRouteFailure(body?.Notices);
 
             Route journey = new() { Revisions = revisions };
             journey.Legs.AddRange(ToLegs(route.Sections));
@@ -167,6 +166,17 @@ namespace TurtleRoute.Here
         };
 
         private static string FormatTime(DateTimeOffset time) => time.ToString("yyyy-MM-dd'T'HH:mm:sszzz", System.Globalization.CultureInfo.InvariantCulture);
+
+        /// <summary>
+        /// Only notices that mean no road connects the stops become a <see cref="RouteNotFoundException"/>; a timeout or an unknown error on HERE's side stays an <see cref="InvalidOperationException"/>.
+        /// </summary>
+        private static InvalidOperationException ToRouteFailure(IReadOnlyCollection<HereNotice> notices)
+        {
+            HereNotice notice = notices?.FirstOrDefault(n => string.Equals(n.Severity, "critical", StringComparison.OrdinalIgnoreCase)) ?? notices?.FirstOrDefault();
+            string message = $"HERE could not calculate the route: {notice?.Title ?? "no route was returned"}";
+
+            return notice != null && NoRouteNoticeCodes.Contains(notice.Code) ? new RouteNotFoundException(message) : new InvalidOperationException(message);
+        }
 
         // HERE has no economy mode; fast is the closest.
         internal static string ToRoutingMode(RouteType routeType) => routeType == RouteType.Shortest ? "short" : "fast";

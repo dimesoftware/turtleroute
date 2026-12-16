@@ -70,6 +70,9 @@ namespace TurtleRoute.Here
 
         [JsonPropertyName("code")]
         public string Code { get; set; }
+
+        [JsonPropertyName("severity")]
+        public string Severity { get; set; }
     }
 
     internal class HereError

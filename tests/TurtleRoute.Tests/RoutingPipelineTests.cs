@@ -74,6 +74,38 @@ namespace TurtleRoute.Tests
         }
 
         [TestMethod]
+        public async Task GetRouteAsync_UnsupportedLayerAndNoRoute_ShouldReportRouteNotFound()
+        {
+            FakeRouting primary = FakeRouting.Throwing(new NotSupportedException("HERE cannot plan routes for travel mode Van."));
+            FakeRouting secondary = FakeRouting.Throwing(new RouteNotFoundException("Azure Maps could not calculate the route"));
+
+            RoutingException ex = await Assert.ThrowsAsync<RoutingException>(() => new RoutePlannerPipeline([primary, secondary]).GetRouteAsync(Antwerp, Ghent));
+
+            Assert.IsTrue(ex.IsRouteNotFound);
+        }
+
+        [TestMethod]
+        public async Task GetRouteAsync_OnlyUnsupportedLayers_ShouldNotReportRouteNotFound()
+        {
+            FakeRouting primary = FakeRouting.Throwing(new NotSupportedException("Van"));
+
+            RoutingException ex = await Assert.ThrowsAsync<RoutingException>(() => new RoutePlannerPipeline([primary]).GetRouteAsync(Antwerp, Ghent));
+
+            Assert.IsFalse(ex.IsRouteNotFound);
+        }
+
+        [TestMethod]
+        public async Task GetRouteAsync_NestedPipelineFoundNoRoute_ShouldReportRouteNotFound()
+        {
+            RoutePlannerPipeline inner = new([FakeRouting.Throwing(new RouteNotFoundException("HERE could not calculate the route"))]);
+            FakeRouting secondary = FakeRouting.Throwing(new RouteNotFoundException("Azure Maps could not calculate the route"));
+
+            RoutingException ex = await Assert.ThrowsAsync<RoutingException>(() => new RoutePlannerPipeline([inner, secondary]).GetRouteAsync(Antwerp, Ghent));
+
+            Assert.IsTrue(ex.IsRouteNotFound);
+        }
+
+        [TestMethod]
         public async Task GetRouteAsync_InvalidInput_ShouldNotFallBack()
         {
             FakeRouting primary = FakeRouting.Throwing(new ArgumentException("A route needs at least an origin and a destination."));

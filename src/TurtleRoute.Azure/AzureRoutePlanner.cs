@@ -48,7 +48,7 @@ namespace TurtleRoute.Azure
             }
             catch (RequestFailedException ex) when (IsNoRouteFound(ex))
             {
-                throw new RouteNotFoundException($"Azure Maps could not calculate the route: {ex.Message}", ex);
+                throw new RouteNotFoundException($"Azure Maps could not calculate the route: {FirstLine(ex.Message)}", ex);
             }
 
             Route journey = new();
@@ -75,9 +75,18 @@ namespace TurtleRoute.Azure
             return journey;
         }
 
-        // Azure Maps reports an unroutable request as a 400 with the engine's NO_ROUTE_FOUND code in the message only.
-        private static bool IsNoRouteFound(RequestFailedException ex)
-            => ex.Status == 400 && ex.Message.Contains("NO_ROUTE_FOUND", StringComparison.Ordinal);
+        /// <summary>
+        /// Azure Maps reports stops that no road connects (NO_ROUTE_FOUND) or that are too far from any road (MAP_MATCHING_FAILURE) as a 400, with the engine's code in the message only.
+        /// </summary>
+        internal static bool IsNoRouteFound(RequestFailedException ex)
+            => ex.Status == 400 && (ex.Message.Contains("NO_ROUTE_FOUND", StringComparison.Ordinal) || ex.Message.Contains("MAP_MATCHING_FAILURE", StringComparison.Ordinal));
+
+        // RequestFailedException.Message also carries the response content and headers; the inner exception keeps those.
+        private static string FirstLine(string message)
+        {
+            int end = message.IndexOfAny(['\r', '\n']);
+            return end < 0 ? message : message[..end];
+        }
 
         internal static AzureTravelMode ToAzure(TravelMode travelMode) => travelMode switch
         {
