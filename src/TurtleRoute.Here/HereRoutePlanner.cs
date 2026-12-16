@@ -77,7 +77,7 @@ namespace TurtleRoute.Here
             if (route == null)
             {
                 string reason = body?.Notices?.FirstOrDefault()?.Title ?? "no route was returned";
-                throw new InvalidOperationException($"HERE could not calculate the route: {reason}");
+                throw new RouteNotFoundException($"HERE could not calculate the route: {reason}");
             }
 
             Route journey = new() { Revisions = revisions };

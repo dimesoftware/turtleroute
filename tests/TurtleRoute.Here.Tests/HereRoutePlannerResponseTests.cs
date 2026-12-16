@@ -228,7 +228,7 @@ namespace TurtleRoute.Here.Tests
         {
             StubHandler handler = new StubHandler().On("/routes", """{"routes":[],"notices":[{"title":"Route calculation failed: Couldn't find a route.","code":"noRouteFound"}]}""");
 
-            InvalidOperationException ex = await Assert.ThrowsAsync<InvalidOperationException>(() => Create(handler).GetRouteAsync(Antwerp, Ghent));
+            RouteNotFoundException ex = await Assert.ThrowsAsync<RouteNotFoundException>(() => Create(handler).GetRouteAsync(Antwerp, Ghent));
 
             StringAssert.Contains(ex.Message, "Couldn't find a route");
         }

@@ -41,7 +41,15 @@ namespace TurtleRoute.Azure
             List<GeoPosition> stops = [.. coordinates.Select(x => new GeoPosition(x.Longitude, x.Latitude))];
             RouteDirectionQuery query = new(stops, opts);
 
-            Response<RouteDirections> result = await _client.GetDirectionsAsync(query, cancellationToken);
+            Response<RouteDirections> result;
+            try
+            {
+                result = await _client.GetDirectionsAsync(query, cancellationToken);
+            }
+            catch (RequestFailedException ex) when (IsNoRouteFound(ex))
+            {
+                throw new RouteNotFoundException($"Azure Maps could not calculate the route: {ex.Message}", ex);
+            }
 
             Route journey = new();
             int totalDistance = 0;
@@ -66,6 +74,10 @@ namespace TurtleRoute.Azure
 
             return journey;
         }
+
+        // Azure Maps reports an unroutable request as a 400 with the engine's NO_ROUTE_FOUND code in the message only.
+        private static bool IsNoRouteFound(RequestFailedException ex)
+            => ex.Status == 400 && ex.Message.Contains("NO_ROUTE_FOUND", StringComparison.Ordinal);
 
         internal static AzureTravelMode ToAzure(TravelMode travelMode) => travelMode switch
         {
