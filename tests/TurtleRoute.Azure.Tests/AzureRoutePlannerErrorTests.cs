@@ -14,5 +14,16 @@ namespace TurtleRoute.Azure.Tests
         [DataRow(500, "Engine error while executing route request: NO_ROUTE_FOUND", false)]
         public void IsNoRouteFound_ShouldOnlyMatchUnroutableStops(int status, string message, bool expected)
             => Assert.AreEqual(expected, AzureRoutePlanner.IsNoRouteFound(new RequestFailedException(status, message)));
+
+        [TestMethod]
+        public void IsNoRouteFound_ShouldIgnoreTheCodeInTheEchoedContent()
+            => Assert.IsFalse(AzureRoutePlanner.IsNoRouteFound(new RequestFailedException(400, "Service request failed.\nStatus: 400 (Bad Request)\n\nContent:\n{\"note\":\"NO_ROUTE_FOUND\"}")));
+
+        [TestMethod]
+        [DataRow("a\r\nb", "a")]
+        [DataRow("a\nb", "a")]
+        [DataRow("a", "a")]
+        public void FirstLine_ShouldKeepTheServiceMessage(string message, string expected)
+            => Assert.AreEqual(expected, AzureRoutePlanner.FirstLine(message));
     }
 }

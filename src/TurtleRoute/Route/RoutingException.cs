@@ -17,7 +17,7 @@ namespace TurtleRoute
         /// <summary>
         /// True when the layers that answered all found no road between the stops, so the stops are the problem rather than a provider.
         /// A layer that does not support the request (<see cref="NotSupportedException"/>) did not answer; any other failure makes this false.
-        /// Always false for a route matrix, whose providers return zero for unroutable pairs.
+        /// Route matrices do not report unroutable pairs this way.
         /// </summary>
         public bool IsRouteNotFound => InnerExceptions.Any(IsNoRoute) && InnerExceptions.All(ex => IsNoRoute(ex) || ex is NotSupportedException);
 

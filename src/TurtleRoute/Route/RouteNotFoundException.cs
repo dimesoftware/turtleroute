@@ -7,6 +7,10 @@ namespace TurtleRoute
     /// </summary>
     public class RouteNotFoundException : InvalidOperationException
     {
+        public RouteNotFoundException()
+        {
+        }
+
         public RouteNotFoundException(string message)
             : base(message)
         {

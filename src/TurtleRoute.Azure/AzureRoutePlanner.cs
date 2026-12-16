@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Net;
 using System.Threading;
 using System.Threading.Tasks;
 using Azure;
@@ -14,6 +15,8 @@ namespace TurtleRoute.Azure
 {
     public class AzureRoutePlanner : IRoutePlanner
     {
+        private static readonly string[] NoRouteEngineCodes = ["NO_ROUTE_FOUND", "MAP_MATCHING_FAILURE"];
+
         private readonly MapsRoutingClient _client;
 
         public AzureRoutePlanner(string token)
@@ -79,10 +82,12 @@ namespace TurtleRoute.Azure
         /// Azure Maps reports stops that no road connects (NO_ROUTE_FOUND) or that are too far from any road (MAP_MATCHING_FAILURE) as a 400, with the engine's code in the message only.
         /// </summary>
         internal static bool IsNoRouteFound(RequestFailedException ex)
-            => ex.Status == 400 && (ex.Message.Contains("NO_ROUTE_FOUND", StringComparison.Ordinal) || ex.Message.Contains("MAP_MATCHING_FAILURE", StringComparison.Ordinal));
+            => ex.Status == (int)HttpStatusCode.BadRequest && NoRouteEngineCodes.Any(code => FirstLine(ex.Message).Contains(code, StringComparison.Ordinal));
 
-        // RequestFailedException.Message also carries the response content and headers; the inner exception keeps those.
-        private static string FirstLine(string message)
+        /// <summary>
+        /// The service's own error message: <see cref="RequestFailedException.Message"/> continues with the status, the response content and the headers.
+        /// </summary>
+        internal static string FirstLine(string message)
         {
             int end = message.IndexOfAny(['\r', '\n']);
             return end < 0 ? message : message[..end];

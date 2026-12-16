@@ -14,15 +14,20 @@ namespace TurtleRoute.Here
     {
         public static async Task<T> ReadAsync<T>(HttpResponseMessage response, CancellationToken cancellationToken)
         {
+            // 400 invalid request, 401 invalid key, 403 not entitled, 429 rate limited, 5xx unavailable.
             if (!response.IsSuccessStatusCode)
-            {
-                // 400 invalid request, 401 invalid key, 403 not entitled, 429 rate limited, 5xx unavailable.
-                HereError error = await TryReadAsync<HereError>(response, cancellationToken);
-                string message = error?.Cause ?? error?.Title ?? error?.ErrorDescription ?? response.ReasonPhrase;
-                throw new HttpRequestException($"HERE returned {(int)response.StatusCode}: {message}", null, response.StatusCode);
-            }
+                throw CreateError(response, await TryReadAsync<HereError>(response, cancellationToken));
 
             return await response.Content.ReadFromJsonAsync<T>(cancellationToken);
+        }
+
+        /// <summary>
+        /// For a caller that read the error body itself: the body can be read only once.
+        /// </summary>
+        public static HttpRequestException CreateError(HttpResponseMessage response, HereError error)
+        {
+            string message = error?.Cause ?? error?.Title ?? error?.ErrorDescription ?? error?.Errors?.FirstOrDefault() ?? response.ReasonPhrase;
+            return new HttpRequestException($"HERE returned {(int)response.StatusCode}: {message}", null, response.StatusCode);
         }
 
         /// <summary>
@@ -34,7 +39,7 @@ namespace TurtleRoute.Here
         public static string Format(GeoCoordinate coordinate)
             => string.Create(CultureInfo.InvariantCulture, $"{coordinate.Latitude},{coordinate.Longitude}");
 
-        private static async Task<T> TryReadAsync<T>(HttpResponseMessage response, CancellationToken cancellationToken) where T : class
+        public static async Task<T> TryReadAsync<T>(HttpResponseMessage response, CancellationToken cancellationToken) where T : class
         {
             try
             {

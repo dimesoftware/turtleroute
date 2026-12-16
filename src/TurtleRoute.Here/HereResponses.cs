@@ -85,6 +85,12 @@ namespace TurtleRoute.Here
 
         [JsonPropertyName("error_description")]
         public string ErrorDescription { get; set; }
+
+        /// <summary>
+        /// The Waypoints Sequence API's error messages, e.g. a stop that cannot be matched to the road network.
+        /// </summary>
+        [JsonPropertyName("errors")]
+        public List<string> Errors { get; set; }
     }
 
     internal class HereMatrixRequest

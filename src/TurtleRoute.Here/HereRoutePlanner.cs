@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Net;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
@@ -13,6 +14,10 @@ namespace TurtleRoute.Here
     public class HereRoutePlanner : IRoutePlanner
     {
         private const string IntermediatePrefix = "w";
+        private const string CriticalSeverity = "critical";
+
+        // The Waypoints Sequence API reports a stop it cannot reach or match as a 400 with this error.
+        private const string SequenceRouteError = "Error calculating the route";
 
         private static readonly HashSet<string> NoRouteNoticeCodes = new(StringComparer.Ordinal) { "noRouteFound", "couldNotMatchOrigin", "couldNotMatchDestination" };
 
@@ -132,6 +137,17 @@ namespace TurtleRoute.Here
                 parameters.Add(new("departure", FormatTime(plan.GetFutureDeparture() ?? DateTimeOffset.UtcNow)));
 
             using HttpResponseMessage response = await _httpClient.GetAsync(new Uri(_options.WaypointsSequenceBaseAddress, $"findsequence2?{HereHttp.Query(parameters)}"), cancellationToken);
+            if (response.StatusCode == HttpStatusCode.BadRequest)
+            {
+                HereError error = await HereHttp.TryReadAsync<HereError>(response, cancellationToken);
+                string routeError = error?.Errors?.FirstOrDefault(e => e.StartsWith(SequenceRouteError, StringComparison.Ordinal));
+
+                if (routeError != null)
+                    throw new RouteNotFoundException($"HERE could not optimize the waypoint order: {routeError}");
+
+                throw HereHttp.CreateError(response, error);
+            }
+
             HereSequenceResponse body = await HereHttp.ReadAsync<HereSequenceResponse>(response, cancellationToken);
 
             List<HereSequenceWaypoint> waypoints = body?.Results?.FirstOrDefault()?.Waypoints;
@@ -172,7 +188,7 @@ namespace TurtleRoute.Here
         /// </summary>
         private static InvalidOperationException ToRouteFailure(IReadOnlyCollection<HereNotice> notices)
         {
-            HereNotice notice = notices?.FirstOrDefault(n => string.Equals(n.Severity, "critical", StringComparison.OrdinalIgnoreCase)) ?? notices?.FirstOrDefault();
+            HereNotice notice = notices?.FirstOrDefault(n => string.Equals(n.Severity, CriticalSeverity, StringComparison.Ordinal)) ?? notices?.FirstOrDefault();
             string message = $"HERE could not calculate the route: {notice?.Title ?? "no route was returned"}";
 
             return notice != null && NoRouteNoticeCodes.Contains(notice.Code) ? new RouteNotFoundException(message) : new InvalidOperationException(message);

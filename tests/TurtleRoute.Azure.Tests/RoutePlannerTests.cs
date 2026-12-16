@@ -76,7 +76,7 @@ namespace TurtleRoute.Azure.Tests
             AzureRoutePlanner api = new(TestSettings.AzureMapsToken);
             GeoCoordinate newYork = new(40.712776, -74.005974);
 
-            await Assert.ThrowsAsync<RouteNotFoundException>(() => api.GetRouteAsync(Antwerp, newYork));
+            await Assert.ThrowsExactlyAsync<RouteNotFoundException>(() => api.GetRouteAsync(Antwerp, newYork));
         }
 
         [TestMethod]
