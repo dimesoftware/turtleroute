@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Net;
 using System.Threading;
 using System.Threading.Tasks;
 using Azure;
@@ -14,6 +15,8 @@ namespace TurtleRoute.Azure
 {
     public class AzureRoutePlanner : IRoutePlanner
     {
+        private static readonly string[] NoRouteEngineCodes = [AzureEngineErrorCodes.NoRouteFound, AzureEngineErrorCodes.MapMatchingFailure];
+
         private readonly MapsRoutingClient _client;
 
         public AzureRoutePlanner(string token)
@@ -41,7 +44,15 @@ namespace TurtleRoute.Azure
             List<GeoPosition> stops = [.. coordinates.Select(x => new GeoPosition(x.Longitude, x.Latitude))];
             RouteDirectionQuery query = new(stops, opts);
 
-            Response<RouteDirections> result = await _client.GetDirectionsAsync(query, cancellationToken);
+            Response<RouteDirections> result;
+            try
+            {
+                result = await _client.GetDirectionsAsync(query, cancellationToken);
+            }
+            catch (RequestFailedException ex) when (IsNoRouteFound(ex))
+            {
+                throw new RouteNotFoundException($"Azure Maps could not calculate the route: {FirstLine(ex.Message)}", ex);
+            }
 
             Route journey = new();
             int totalDistance = 0;
@@ -65,6 +76,21 @@ namespace TurtleRoute.Azure
             journey.Revisions = [.. result.Value.OptimizedWaypoints.Select(x => new RouteRevision(x.ProvidedIndex.GetValueOrDefault(), x.OptimizedIndex.GetValueOrDefault()))];
 
             return journey;
+        }
+
+        /// <summary>
+        /// Azure Maps reports stops that no road connects (NO_ROUTE_FOUND) or that are too far from any road (MAP_MATCHING_FAILURE) as a 400, with the engine's code in the message only.
+        /// </summary>
+        internal static bool IsNoRouteFound(RequestFailedException ex)
+            => ex.Status == (int)HttpStatusCode.BadRequest && NoRouteEngineCodes.Any(code => FirstLine(ex.Message).Contains(code, StringComparison.Ordinal));
+
+        /// <summary>
+        /// The service's own error message: <see cref="RequestFailedException.Message"/> continues with the status, the response content and the headers.
+        /// </summary>
+        internal static string FirstLine(string message)
+        {
+            int end = message.IndexOfAny(['\r', '\n']);
+            return end < 0 ? message : message[..end];
         }
 
         internal static AzureTravelMode ToAzure(TravelMode travelMode) => travelMode switch

@@ -228,9 +228,73 @@ namespace TurtleRoute.Here.Tests
         {
             StubHandler handler = new StubHandler().On("/routes", """{"routes":[],"notices":[{"title":"Route calculation failed: Couldn't find a route.","code":"noRouteFound"}]}""");
 
-            InvalidOperationException ex = await Assert.ThrowsAsync<InvalidOperationException>(() => Create(handler).GetRouteAsync(Antwerp, Ghent));
+            RouteNotFoundException ex = await Assert.ThrowsExactlyAsync<RouteNotFoundException>(() => Create(handler).GetRouteAsync(Antwerp, Ghent));
 
             StringAssert.Contains(ex.Message, "Couldn't find a route");
+        }
+
+        [TestMethod]
+        [DataRow("couldNotMatchOrigin")]
+        [DataRow("couldNotMatchDestination")]
+        public async Task GetRouteAsync_StopOffTheRoadNetwork_ShouldThrowRouteNotFound(string code)
+        {
+            StubHandler handler = new StubHandler().On("/routes", $$"""{"routes":[],"notices":[{"title":"Could not match a stop","code":"{{code}}","severity":"critical"}]}""");
+
+            await Assert.ThrowsExactlyAsync<RouteNotFoundException>(() => Create(handler).GetRouteAsync(Antwerp, Ghent));
+        }
+
+        [TestMethod]
+        [DataRow("""{"routes":[],"notices":[{"title":"Calculation took too long and was cancelled","code":"cancelled","severity":"critical"}]}""")]
+        [DataRow("""{"routes":[],"notices":[{"title":"No detailed error cause has been determined","code":"unknownError","severity":"critical"}]}""")]
+        [DataRow("""{"routes":[],"notices":[{"title":"Route too long","code":"routeLengthLimitExceeded","severity":"critical"}]}""")]
+        [DataRow("{}")]
+        [DataRow("null")]
+        public async Task GetRouteAsync_ProviderFailureWithoutRoutes_ShouldNotClaimRouteNotFound(string body)
+        {
+            StubHandler handler = new StubHandler().On("/routes", body);
+
+            await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => Create(handler).GetRouteAsync(Antwerp, Ghent));
+        }
+
+        [TestMethod]
+        public async Task GetRouteAsync_NoRoute_ShouldReportTheCriticalNotice()
+        {
+            StubHandler handler = new StubHandler().On("/routes", """{"routes":[],"notices":[{"title":"Avoid zone not found","code":"avoidZonesInvalidId","severity":"info"},{"title":"Couldn't find a route.","code":"noRouteFound","severity":"critical"}]}""");
+
+            RouteNotFoundException ex = await Assert.ThrowsExactlyAsync<RouteNotFoundException>(() => Create(handler).GetRouteAsync(Antwerp, Ghent));
+
+            StringAssert.Contains(ex.Message, "Couldn't find a route");
+        }
+
+        [TestMethod]
+        public async Task GetRouteAsync_InfoNoticeSaysNoRouteButCriticalOneIsAnError_ShouldNotClaimRouteNotFound()
+        {
+            StubHandler handler = new StubHandler().On("/routes", """{"routes":[],"notices":[{"title":"Couldn't find a route.","code":"noRouteFound","severity":"info"},{"title":"No detailed error cause has been determined","code":"unknownError","severity":"critical"}]}""");
+
+            InvalidOperationException ex = await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => Create(handler).GetRouteAsync(Antwerp, Ghent));
+
+            StringAssert.Contains(ex.Message, "No detailed error cause");
+        }
+
+        [TestMethod]
+        public async Task GetRouteAsync_OptimizeWithAnUnreachableStop_ShouldThrowRouteNotFound()
+        {
+            StubHandler handler = new StubHandler().On("/findsequence2", """{"results":null,"errors":["Error calculating the route from WP 0 to WP 3. Reason: A waypoint cannot be matched to the road network Error ID: 1"],"responseCode":"400","warnings":null}""", HttpStatusCode.BadRequest);
+
+            RouteNotFoundException ex = await Assert.ThrowsExactlyAsync<RouteNotFoundException>(() => Create(handler).GetRouteAsync(new RoutePlanOptions { OptimizeWaypointOrder = true }, Antwerp, Ghent, Brussels, Leuven));
+
+            StringAssert.Contains(ex.Message, "cannot be matched to the road network");
+            Assert.IsNull(handler.Last("/routes"));
+        }
+
+        [TestMethod]
+        public async Task GetRouteAsync_OptimizeWithAnInvalidRequest_ShouldThrowHttpRequestExceptionWithTheError()
+        {
+            StubHandler handler = new StubHandler().On("/findsequence2", """{"results":null,"errors":["Invalid value for parameter 'mode'"],"responseCode":"400","warnings":null}""", HttpStatusCode.BadRequest);
+
+            HttpRequestException ex = await Assert.ThrowsExactlyAsync<HttpRequestException>(() => Create(handler).GetRouteAsync(new RoutePlanOptions { OptimizeWaypointOrder = true }, Antwerp, Ghent, Brussels, Leuven));
+
+            StringAssert.Contains(ex.Message, "Invalid value for parameter");
         }
 
         [TestMethod]

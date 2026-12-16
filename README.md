@@ -1,7 +1,8 @@
-<div align="center"><img src="assets/logo.png" alt="Logo"></div>
+<div align="center"><img src="assets/logo.svg" alt="TurtleRoute logo" width="160"></div>
 
 <div align="center">
 <h1> Turtle Route </h1>
+<p><em>Slow turtle. Fast routes.</em></p>
 </div>
 
 This is a project that supports the map functionalities in Dime.Scheduler. Most notably, the geocoding service is essential to the performance of the map as it eliminates the need for ad-hoc geocoding.
@@ -105,7 +106,7 @@ GeoCoordinate end = new(51.214625, 4.382112);
 Route route = await routePlanner.GetRouteAsync(start, end);
 ```
 
-Routing providers are layers too, tried in the order they are registered: when a route planner or matrix throws (outage, invalid key, quota exceeded, no route found), the next one is tried, and a `RoutingException` is thrown only when every layer failed. Invalid input is not retried. For example, HERE with Azure Maps as the fallback:
+Routing providers are layers too, tried in the order they are registered: when a route planner or matrix throws (outage, invalid key, quota exceeded, no route found), the next one is tried, and a `RoutingException` is thrown only when every layer failed. Invalid input is not retried. A planner that found no road between the stops, e.g. because they are on different continents, throws a `RouteNotFoundException`; `RoutingException.IsRouteNotFound` is true when every layer that could plan the route found none (a layer that does not support the travel mode is ignored), so the caller can report bad stops instead of an outage. A single planner throws the exception directly, so check both: `catch (Exception ex) when (ex is RouteNotFoundException or RoutingException { IsRouteNotFound: true })`. For example, HERE with Azure Maps as the fallback:
 
 ``` csharp
 builder.Services.AddTurtleRoute()
