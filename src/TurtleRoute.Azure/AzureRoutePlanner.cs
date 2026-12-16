@@ -15,7 +15,7 @@ namespace TurtleRoute.Azure
 {
     public class AzureRoutePlanner : IRoutePlanner
     {
-        private static readonly string[] NoRouteEngineCodes = ["NO_ROUTE_FOUND", "MAP_MATCHING_FAILURE"];
+        private static readonly string[] NoRouteEngineCodes = [AzureEngineErrorCodes.NoRouteFound, AzureEngineErrorCodes.MapMatchingFailure];
 
         private readonly MapsRoutingClient _client;
 

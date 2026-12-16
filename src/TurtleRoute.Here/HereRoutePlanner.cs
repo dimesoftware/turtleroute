@@ -19,7 +19,7 @@ namespace TurtleRoute.Here
         // The Waypoints Sequence API reports a stop it cannot reach or match as a 400 with this error.
         private const string SequenceRouteError = "Error calculating the route";
 
-        private static readonly HashSet<string> NoRouteNoticeCodes = new(StringComparer.Ordinal) { "noRouteFound", "couldNotMatchOrigin", "couldNotMatchDestination" };
+        private static readonly HashSet<string> NoRouteNoticeCodes = new(StringComparer.Ordinal) { HereNoticeCodes.NoRouteFound, HereNoticeCodes.CouldNotMatchOrigin, HereNoticeCodes.CouldNotMatchDestination };
 
         private readonly HttpClient _httpClient;
         private readonly HereOptions _options;
